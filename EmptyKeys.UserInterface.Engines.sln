@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.14.36109.1 d17.14
+# Visual Studio 15
+VisualStudioVersion = 15.0.37131.7
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{F6370A16-F87F-41B4-8DB7-4B3B80C85976}"
 	ProjectSection(SolutionItems) = preProject
@@ -9,13 +9,11 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 		README.md = README.md
 	EndProjectSection
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "EmptyKeys.UserInterface.Xenko", "EmptyKeys.UserInterface.Xenko\EmptyKeys.UserInterface.Xenko.csproj", "{6DCC8AE4-8BB8-4526-B733-EB76FAB1393F}"
-EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "EmptyKeys.UserInterface.Core.Standard", "EmptyKeys.UserInterface.Core\EmptyKeys.UserInterface.Core.Standard.csproj", "{9F4959F0-B656-4999-8E52-C0DA695CBB37}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "EmptyKeys.UserInterface.MonoGame.Standard", "EmptyKeys.UserInterface.MonoGame\EmptyKeys.UserInterface.MonoGame.Standard.csproj", "{09E71291-BE21-4B01-B10B-80B777E1BFAF}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EmptyKeys.UserInterface.Stride", "EmptyKeys.UserInterface.Stride\EmptyKeys.UserInterface.Stride.csproj", "{712BF6BC-83CA-45EF-B508-79CF2FF28FBE}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "EmptyKeys.UserInterface.Stride", "EmptyKeys.UserInterface.Stride\EmptyKeys.UserInterface.Stride.csproj", "{712BF6BC-83CA-45EF-B508-79CF2FF28FBE}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -25,12 +23,6 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{6DCC8AE4-8BB8-4526-B733-EB76FAB1393F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{6DCC8AE4-8BB8-4526-B733-EB76FAB1393F}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{6DCC8AE4-8BB8-4526-B733-EB76FAB1393F}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{6DCC8AE4-8BB8-4526-B733-EB76FAB1393F}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{6DCC8AE4-8BB8-4526-B733-EB76FAB1393F}.Release|Any CPU.Build.0 = Release|Any CPU
-		{6DCC8AE4-8BB8-4526-B733-EB76FAB1393F}.Release|x86.ActiveCfg = Release|Any CPU
 		{9F4959F0-B656-4999-8E52-C0DA695CBB37}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{9F4959F0-B656-4999-8E52-C0DA695CBB37}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{9F4959F0-B656-4999-8E52-C0DA695CBB37}.Debug|x86.ActiveCfg = Debug|Any CPU
@@ -61,5 +53,20 @@ Global
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {A2EBEEC4-819D-4086-82EC-2216ED2835DB}
+	EndGlobalSection
+	GlobalSection(TeamFoundationVersionControl) = preSolution
+		SccNumberOfProjects = 2
+		SccEnterpriseProvider = {4CA58AB2-18FA-4F8D-95D4-32DDF27D184C}
+		SccTeamFoundationServer = https://filcon.visualstudio.com/defaultcollection
+		SccProjectUniqueName0 = EmptyKeys.UserInterface.Core\\EmptyKeys.UserInterface.Core.Standard.csproj
+		SccProjectName0 = EmptyKeys.UserInterface.Core
+		SccAuxPath0 = https://filcon.visualstudio.com/defaultcollection
+		SccLocalPath0 = EmptyKeys.UserInterface.Core
+		SccProvider0 = {4CA58AB2-18FA-4F8D-95D4-32DDF27D184C}
+		SccProjectUniqueName1 = EmptyKeys.UserInterface.MonoGame\\EmptyKeys.UserInterface.MonoGame.Standard.csproj
+		SccProjectName1 = EmptyKeys.UserInterface.MonoGame
+		SccAuxPath1 = https://filcon.visualstudio.com/defaultcollection
+		SccLocalPath1 = EmptyKeys.UserInterface.MonoGame
+		SccProvider1 = {4CA58AB2-18FA-4F8D-95D4-32DDF27D184C}
 	EndGlobalSection
 EndGlobal
