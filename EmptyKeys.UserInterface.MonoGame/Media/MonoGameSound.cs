@@ -55,7 +55,7 @@ namespace EmptyKeys.UserInterface.Media
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="SunBurnSound"/> class.
+        /// Initializes a new instance of the <see cref="MonoGameSound"/> class.
         /// </summary>
         /// <param name="nativeSound">The native sound.</param>
         public MonoGameSound(object nativeSound)

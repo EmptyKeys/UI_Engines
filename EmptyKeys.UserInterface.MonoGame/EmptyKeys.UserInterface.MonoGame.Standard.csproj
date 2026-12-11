@@ -12,13 +12,20 @@
     <PackageId>EmptyKeys.UserInterface.MonoGame</PackageId>
     <Description>MonoGame Library for Empty Keys UI</Description>
     <Product>EmptyKeys.UserInterface.MonoGame</Product>
-    <Copyright>Copyright © 2020 Empty Keys, Filip Dušek</Copyright>
-    <Company>Empty Keys</Company>
-    <AssemblyVersion>3.3.0.0</AssemblyVersion>
-    <Version>3.3.0</Version>
+    <Copyright>Copyright © 2026 Empty Keys, Filip Dušek</Copyright>
+    <Company>Empty Keys, Filip Dušek</Company>
+    <AssemblyVersion>4.0.0.0</AssemblyVersion>
+    <FileVersion>4.0.0.0</FileVersion>
+    <Version>4.0.0</Version>
     <Authors>Empty Keys, Filip Dušek</Authors>
     <AssemblyName>EmptyKeys.UserInterface.MonoGame</AssemblyName>
     <RootNamespace>EmptyKeys.UserInterface.MonoGame</RootNamespace>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
+    <DocumentationFile>bin\Release\netstandard2.0\EmptyKeys.UserInterface.MonoGame.xml</DocumentationFile>
+    <!-- MonoGame.Framework.dll in the output, the API documentation (Documentation\docfx.json) resolves it there -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 
   <ItemGroup>

@@ -2,7 +2,7 @@
 namespace EmptyKeys.UserInterface.Media
 {
     /// <summary>
-    /// Arrow Direction for arrow generator
+    /// The direction an arrow points to
     /// </summary>
     public enum ArrowDirection
     {

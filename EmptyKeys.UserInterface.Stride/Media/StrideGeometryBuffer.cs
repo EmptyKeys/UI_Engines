@@ -75,7 +75,6 @@ namespace EmptyKeys.UserInterface.Media
             }
 
             VertexBuffer = VertexBuffer.Vertex.New(StrideRenderer.GraphicsDevice, vertex);
-            VertexBuffer.Reload = (graphicsResource, services) => ((VertexBuffer)graphicsResource).Recreate(vertex);
             VertexBufferBinding = new VertexBufferBinding(VertexBuffer, VertexPositionNormalTexture.Layout, vertex.Length, VertexPositionNormalTexture.Size);
             InputElementDescriptions = VertexBufferBinding.Declaration.CreateInputElements();
         }
@@ -122,7 +121,6 @@ namespace EmptyKeys.UserInterface.Media
             }
 
             VertexBuffer = VertexBuffer.Vertex.New(StrideRenderer.GraphicsDevice, vertex);
-            VertexBuffer.Reload = (graphicsResource, services) => ((VertexBuffer)graphicsResource).Recreate(vertex);
             VertexBufferBinding = new VertexBufferBinding(VertexBuffer, VertexPositionNormalTexture.Layout, vertex.Length, VertexPositionNormalTexture.Size);
             InputElementDescriptions = VertexBufferBinding.Declaration.CreateInputElements();
         }

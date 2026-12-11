@@ -40,8 +40,11 @@ namespace EmptyKeys.UserInterface.Renderers
         private Effect currentActiveEffect;
 
         private BasicEffect basicEffect;
-        private RasterizerState rasterizeStateGeometry = new RasterizerState { ScissorTestEnable = false, CullMode = CullMode.None, FillMode = FillMode.Solid };
+        private RasterizerState rasterizeStateGeometry = new RasterizerState { ScissorTestEnable = false, CullMode = CullMode.CullCounterClockwiseFace, FillMode = FillMode.Solid };
+        private SamplerState textureGeometrySamplerState = new SamplerState { Filter = TextureFilter.Point, AddressU = TextureAddressMode.Border, AddressV = TextureAddressMode.Border, AddressW = TextureAddressMode.Border, BorderColor = Color.Transparent };
         private bool isSpriteRenderInProgress;
+        // CurrentTransform for sprite batches and geometry
+        private Matrix transformMatrix = Matrix.Identity;
 
         /// <summary>
         /// Gets a value indicating whether is full screen.
@@ -94,9 +97,23 @@ namespace EmptyKeys.UserInterface.Renderers
             activeEffects = new Stack<Effect>();
         }
 
+        /// <inheritdoc />
+        public override void StartRender()
+        {
+            // on the game thread: the resources of buffers and textures the garbage collector took
+            GraphicsResourceReleaser.DisposePending();
+        }
+
+        /// <summary>
+        /// Stops render, this is the last call when UI is done rendering
+        /// </summary>
+        public override void StopRender()
+        {
+        }
+
         /// <summary>
         /// Begins the rendering
-        /// </summary>
+        /// </summary>        
         public override void Begin()
         {
             Begin(null);
@@ -119,13 +136,53 @@ namespace EmptyKeys.UserInterface.Renderers
 
             if (clipRectanges.Count == 0)
             {
-                spriteBatch.Begin(effect: currentActiveEffect);
+                spriteBatch.Begin(effect: currentActiveEffect, transformMatrix: transformMatrix);
             }
             else
             {
                 Rectangle previousClip = clipRectanges.Pop();
                 BeginClipped(previousClip);
             }
+        }
+
+        /// <inheritdoc />
+        protected override void OnTransformChanged()
+        {
+            MatrixF transform = CurrentTransform;
+            Matrix matrix = new Matrix(
+                transform.M11, transform.M12, 0, 0,
+                transform.M21, transform.M22, 0, 0,
+                0, 0, 1, 0,
+                transform.OffsetX, transform.OffsetY, 0, 1);
+            if (matrix == transformMatrix)
+            {
+                // an identity transform (an animation that ended at 0) or a pop back to the same matrix
+                return;
+            }
+
+            transformMatrix = matrix;
+            if (isSpriteRenderInProgress)
+            {
+                // a sprite batch takes the transform when it begins
+                spriteBatch.End();
+                if (isClipped)
+                {
+                    spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, clippingRasterizeState, currentActiveEffect, transformMatrix);
+                }
+                else
+                {
+                    spriteBatch.Begin(effect: currentActiveEffect, transformMatrix: transformMatrix);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The screen rectangle covered by what is drawn at the position, under the current transform its bounds.
+        /// </summary>
+        private Rectangle ScreenBounds(PointF position, Size renderSize)
+        {
+            Rect rect = CurrentTransform.TransformBounds(new Rect(position.X, position.Y, renderSize.Width, renderSize.Height));
+            return new Rectangle((int)rect.X, (int)rect.Y, (int)rect.Width, (int)rect.Height);
         }
 
         private void UpdateCurrentEffect(EffectBase effect)
@@ -159,27 +216,40 @@ namespace EmptyKeys.UserInterface.Renderers
         /// <param name="depth">The depth.</param>
         public override void DrawText(FontBase font, string text, PointF position, Size renderSize, ColorW color, PointF scale, float depth)
         {           
-            if (isClipped)
+            if (isClipped && IsClipped(position, renderSize))
             {
-                testRectangle.X = (int)position.X;
-                testRectangle.Y = (int)position.Y;
-                testRectangle.Width = (int)renderSize.Width;
-                testRectangle.Height = (int)renderSize.Height;
-
-                if (!spriteBatch.GraphicsDevice.ScissorRectangle.Intersects(testRectangle))
-                {
-                    return;
-                }
+                return;
             }
 
             vecPosition.X = position.X;
             vecPosition.Y = position.Y;
             vecScale.X = scale.X;
             vecScale.Y = scale.Y;
-            vecColor.PackedValue = color.PackedValue;
+            SetColor(color);
             SpriteFont native = font.GetNativeFont() as SpriteFont;
-            spriteBatch.DrawString(native, text, vecPosition, vecColor);
-        }        
+            if (scale.X == 1 && scale.Y == 1)
+            {
+                spriteBatch.DrawString(native, text, vecPosition, vecColor);
+            }
+            else
+            {
+                spriteBatch.DrawString(native, text, vecPosition, vecColor, 0, Vector2.Zero, vecScale, SpriteEffects.None, 0);
+            }
+        }
+
+        // The sprite batch blends premultiplied colors (BlendState.AlphaBlend), the colors of the core are straight:
+        // the color channels are multiplied by the alpha. The textures and the fonts are premultiplied already.
+        private void SetColor(ColorW color)
+        {
+            int alpha = color.A;
+            if (alpha == byte.MaxValue)
+            {
+                vecColor.PackedValue = color.PackedValue;
+                return;
+            }
+
+            vecColor = new Color((color.R * alpha + 127) / 255, (color.G * alpha + 127) / 255, (color.B * alpha + 127) / 255, alpha);
+        }
 
         /// <summary>
         /// Draws the specified texture.
@@ -190,17 +260,18 @@ namespace EmptyKeys.UserInterface.Renderers
         /// <param name="color">The color.</param>
         /// <param name="centerOrigin">if set to <c>true</c> [center origin].</param>
         public override void Draw(TextureBase texture, PointF position, Size renderSize, ColorW color, bool centerOrigin)
-        {            
-            testRectangle.X = (int)position.X;
-            testRectangle.Y = (int)position.Y;
-            testRectangle.Width = (int)renderSize.Width;
-            testRectangle.Height = (int)renderSize.Height;
-            if (isClipped && !spriteBatch.GraphicsDevice.ScissorRectangle.Intersects(testRectangle))
+        {
+            if (isClipped && IsClipped(position, renderSize))
             {
                 return;
             }
 
-            vecColor.PackedValue = color.PackedValue;
+            testRectangle.X = (int)position.X;
+            testRectangle.Y = (int)position.Y;
+            testRectangle.Width = (int)renderSize.Width;
+            testRectangle.Height = (int)renderSize.Height;
+
+            SetColor(color);
             Texture2D native = texture.GetNativeTexture() as Texture2D;
             spriteBatch.Draw(native, testRectangle, vecColor);
         }
@@ -215,21 +286,22 @@ namespace EmptyKeys.UserInterface.Renderers
         /// <param name="source">The source.</param>
         /// <param name="centerOrigin">if set to <c>true</c> [center origin].</param>
         public override void Draw(TextureBase texture, PointF position, Size renderSize, ColorW color, Rect source, bool centerOrigin)
-        {            
+        {
+            if (isClipped && IsClipped(position, renderSize))
+            {
+                return;
+            }
+
             testRectangle.X = (int)position.X;
             testRectangle.Y = (int)position.Y;
             testRectangle.Width = (int)renderSize.Width;
             testRectangle.Height = (int)renderSize.Height;
-            if (isClipped && !spriteBatch.GraphicsDevice.ScissorRectangle.Intersects(testRectangle))
-            {
-                return;
-            }
 
             sourceRect.X = (int)source.X;
             sourceRect.Y = (int)source.Y;
             sourceRect.Width = (int)source.Width;
             sourceRect.Height = (int)source.Height;
-            vecColor.PackedValue = color.PackedValue;
+            SetColor(color);
             Texture2D native = texture.GetNativeTexture() as Texture2D;
             spriteBatch.Draw(native, testRectangle, sourceRect, vecColor, 0, Vector2.Zero, SpriteEffects.None, 0);
         }
@@ -257,7 +329,7 @@ namespace EmptyKeys.UserInterface.Renderers
         /// <summary>
         /// Begins the clipped.
         /// </summary>
-        /// <param name="clipRect">The clip rect.</param>
+        /// <param name="clipRect">The clip rect.</param>        
         public override void BeginClipped(Rect clipRect)
         {            
             BeginClipped(clipRect, null);
@@ -267,9 +339,15 @@ namespace EmptyKeys.UserInterface.Renderers
         /// Begins the clipped rendering with custom effect
         /// </summary>
         /// <param name="clipRect">The clip rect.</param>
-        /// <param name="effect">The effect.</param>
+        /// <param name="effect">The effect.</param>        
         public override void BeginClipped(Rect clipRect, EffectBase effect)
         {
+            if (HasTransform)
+            {
+                // the scissor rectangle is on the screen, a rotated clip becomes its bounds
+                clipRect = CurrentTransform.TransformBounds(clipRect);
+            }
+
             clipRectangle.X = (int)clipRect.X;
             clipRectangle.Y = (int)clipRect.Y;
             clipRectangle.Width = (int)clipRect.Width;
@@ -306,7 +384,7 @@ namespace EmptyKeys.UserInterface.Renderers
 
             spriteBatch.GraphicsDevice.ScissorRectangle = clipRect;
             previousState = spriteBatch.GraphicsDevice.RasterizerState;
-            spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, clippingRasterizeState, effect: currentActiveEffect);
+            spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, clippingRasterizeState, currentActiveEffect, transformMatrix);
             clipRectanges.Push(clipRect);
         }
 
@@ -371,9 +449,7 @@ namespace EmptyKeys.UserInterface.Renderers
                 return null;
             }
 
-            Texture2D native = new Texture2D(GraphicsDevice, width, height, false, SurfaceFormat.Color);
-            MonoGameTexture texture = new MonoGameTexture(native);
-            return texture;
+            return MonoGameTexture.CreateOwned(new Texture2D(GraphicsDevice, width, height, false, SurfaceFormat.Color));
         }
 
         /// <summary>
@@ -431,12 +507,18 @@ namespace EmptyKeys.UserInterface.Renderers
 
         private void DrawGeometry(GeometryBuffer buffer, PointF position, float depth)
         {
+            MonoGameGeometryBuffer monoGameBuffer = buffer as MonoGameGeometryBuffer;
+            if (monoGameBuffer == null || monoGameBuffer.VertexBuffer == null || monoGameBuffer.PrimitiveCount <= 0)
+            {
+                // nothing to draw, for example a shape without size never fills its buffer
+                return;
+            }
+
             if (isSpriteRenderInProgress)
             {
                 spriteBatch.End();
             }
 
-            MonoGameGeometryBuffer monoGameBuffer = buffer as MonoGameGeometryBuffer;
             GraphicsDevice device = GraphicsDevice;
 
             RasterizerState rasState = device.RasterizerState;
@@ -445,6 +527,11 @@ namespace EmptyKeys.UserInterface.Renderers
 
             device.BlendState = BlendState.AlphaBlend;
             device.DepthStencilState = DepthStencilState.DepthRead;
+
+            if (basicEffect.TextureEnabled)
+            {
+                //device.SamplerStates[0] = textureGeometrySamplerState;
+            }
             
             if (isClipped)
             {
@@ -454,9 +541,9 @@ namespace EmptyKeys.UserInterface.Renderers
             {
                 device.RasterizerState = rasterizeStateGeometry;
             }
-
-            basicEffect.World = Matrix.CreateTranslation(position.X, position.Y, depth);
-            basicEffect.View = Matrix.CreateLookAt(new Vector3(0.0f, 0.0f, 1.0f), Vector3.Zero, Vector3.Up);
+            
+            basicEffect.World = Matrix.CreateTranslation(position.X, position.Y, depth) * transformMatrix;
+            basicEffect.View = Matrix.CreateLookAt(new Vector3(0.0f, 0.0f, 1f), Vector3.Zero, Vector3.Up);
             basicEffect.Projection = Matrix.CreateOrthographicOffCenter(0, (float)device.Viewport.Width, (float)device.Viewport.Height, 0, 1.0f, 1000.0f);
             
             device.SetVertexBuffer(monoGameBuffer.VertexBuffer);
@@ -491,11 +578,11 @@ namespace EmptyKeys.UserInterface.Renderers
             {
                 if (isClipped)
                 {
-                    spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, clippingRasterizeState, effect: currentActiveEffect);
+                    spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, clippingRasterizeState, currentActiveEffect, transformMatrix);
                 }
                 else
                 {
-                    spriteBatch.Begin(effect: currentActiveEffect);
+                    spriteBatch.Begin(effect: currentActiveEffect, transformMatrix: transformMatrix);
                 }
             }
         }
@@ -506,19 +593,22 @@ namespace EmptyKeys.UserInterface.Renderers
         /// <param name="buffer">The buffer.</param>
         /// <param name="position">The position.</param>
         /// <param name="texture">The texture.</param>
+        /// <param name="color">The color the texture is multiplied by.</param>
         /// <param name="opacity">The opacity.</param>
         /// <param name="depth">The depth.</param>
-        public override void DrawGeometryTexture(GeometryBuffer buffer, PointF position, TextureBase texture, float opacity, float depth)
+        public override void DrawGeometryTexture(GeometryBuffer buffer, PointF position, TextureBase texture, ColorW color, float opacity, float depth)
         {
             if (basicEffect == null)
             {
-                basicEffect = new BasicEffect(GraphicsDevice);                
+                basicEffect = new BasicEffect(GraphicsDevice);
             }
 
-            basicEffect.Alpha = opacity;
-            basicEffect.DiffuseColor = new Vector3(1, 1, 1);
+            // the effect premultiplies the diffuse color by the alpha, the texture is premultiplied
+            basicEffect.Alpha = color.A / (float)byte.MaxValue * opacity;
+            basicEffect.DiffuseColor = new Vector3(color.R / (float)byte.MaxValue, color.G / (float)byte.MaxValue, color.B / (float)byte.MaxValue);
             basicEffect.Texture = texture.GetNativeTexture() as Texture2D;
-            basicEffect.VertexColorEnabled = false;
+            MonoGameGeometryBuffer monoGameBuffer = buffer as MonoGameGeometryBuffer;
+            basicEffect.VertexColorEnabled = monoGameBuffer != null && monoGameBuffer.HasVertexColors;
             basicEffect.TextureEnabled = true;
 
             DrawGeometry(buffer, position, depth);
@@ -534,12 +624,17 @@ namespace EmptyKeys.UserInterface.Renderers
         {
             if (isClipped)
             {
-                testRectangle.X = (int)position.X;
-                testRectangle.Y = (int)position.Y;
-                testRectangle.Width = (int)renderSize.Width;
-                testRectangle.Height = (int)renderSize.Height;
+                Rectangle bounds;
+                if (HasTransform)
+                {
+                    bounds = ScreenBounds(position, renderSize);
+                }
+                else
+                {
+                    bounds = new Rectangle((int)position.X, (int)position.Y, (int)renderSize.Width, (int)renderSize.Height);
+                }
 
-                if (!spriteBatch.GraphicsDevice.ScissorRectangle.Intersects(testRectangle))
+                if (!spriteBatch.GraphicsDevice.ScissorRectangle.Intersects(bounds))
                 {
                     return true;
                 }
@@ -566,6 +661,16 @@ namespace EmptyKeys.UserInterface.Renderers
         public override EffectBase GetSDFFontEffect()
         {
             throw new NotImplementedException();
+        }
+
+        /// <inheritdoc />
+        public override void CreateElement(long hash, Rect elementRect, bool layoutDirty, bool renderDirty)
+        {
+        }
+
+        /// <inheritdoc />
+        public override void CloseElement()
+        {
         }
     }
 }

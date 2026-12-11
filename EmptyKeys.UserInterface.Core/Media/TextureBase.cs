@@ -71,17 +71,20 @@ namespace EmptyKeys.UserInterface.Media
             GradientSpreadMethod spread, bool isBorder);
 
         /// <summary>
-        /// Generates the check box texture content
+        /// Generates the radial gradient texture content: a point has the color at its offset on the line from the
+        /// gradient origin (offset 0) through the point to the ellipse (offset 1); the spread method gives the colors
+        /// outside the ellipse.
         /// </summary>
-        public abstract void GenerateCheckbox();
-
-        /// <summary>
-        /// Generates the arrow.
-        /// </summary>
-        /// <param name="direction">The direction.</param>
-        /// <param name="startX">The start x point</param>
-        /// <param name="lineSize">Size of the line.</param>
-        public abstract void GenerateArrow(ArrowDirection direction, int startX, int lineSize);
+        /// <param name="center">The center of the ellipse.</param>
+        /// <param name="gradientOrigin">The point the gradient starts at.</param>
+        /// <param name="radiusX">The horizontal radius of the ellipse.</param>
+        /// <param name="radiusY">The vertical radius of the ellipse.</param>
+        /// <param name="textureToGradient">Maps a point of the texture (pixel x, y is the square from x, y to x + 1,
+        /// y + 1) to the units of the center, the origin and the radii.</param>
+        /// <param name="sortedStops">The stops, sorted by offset.</param>
+        /// <param name="spread">The spread method.</param>
+        public abstract void GenerateRadialGradient(PointF center, PointF gradientOrigin, float radiusX, float radiusY, MatrixF textureToGradient,
+            List<GradientStop> sortedStops, GradientSpreadMethod spread);
 
         /// <summary>
         /// Sets the color data.

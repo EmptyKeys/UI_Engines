@@ -12,13 +12,14 @@
     <PackageId>EmptyKeys.UserInterface.Core</PackageId>
     <Description>Core library for Empty Keys UI</Description>
     <Product>EmptyKeys.UserInterface.Core</Product>
-    <Copyright>Copyright © 2020 Empty Keys, Filip Dušek</Copyright>
+    <Copyright>Copyright © 2026 Empty Keys, Filip Dušek</Copyright>
     <Company>Empty Keys, Filip Dušek</Company>
-    <AssemblyVersion>3.3.0.0</AssemblyVersion>
-    <Version>3.3.0</Version>
+    <AssemblyVersion>4.0.0.0</AssemblyVersion>
+    <Version>4.0.0</Version>
     <Authors>Empty Keys, Filip Dušek</Authors>
     <AssemblyName>EmptyKeys.UserInterface.Core</AssemblyName>
     <RootNamespace>EmptyKeys.UserInterface.Core</RootNamespace>
+    <PackageProjectUrl>https://www.emptykeys.com/ui_library/</PackageProjectUrl>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">

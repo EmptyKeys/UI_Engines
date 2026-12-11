@@ -77,6 +77,18 @@ namespace EmptyKeys.UserInterface.Input
             NativeInputManager.Gestures.Add(new GestureConfigFlick());            
             //NativeInputManager.Gestures.Add(new GestureConfigTap());
             NativeInputManager.Gestures.Add(new GestureConfigComposite());
+
+            // text boxes take their characters from the text input events (StrideKeyboardState.TypedText)
+            NativeInputManager.TextInput?.EnabledTextInput();
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether ShowVirtualKeyboard shows a keyboard of the platform: it does not, the
+        /// on-screen keyboard of the user interface is used.
+        /// </summary>
+        public override bool HasVirtualKeyboard
+        {
+            get { return false; }
         }
 
         /// <inheritdoc/>

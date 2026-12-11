@@ -123,7 +123,11 @@ namespace EmptyKeys.UserInterface.Media
             Color startColor = Color.Transparent;
             Color endColor = Color.Transparent;
             PointF point = new PointF();
-            float length = GetLength(lineStart, lineEnd);
+
+            // the offset of a point is how far along the line its projection is, negative before the start
+            double lineX = (double)lineEnd.X - lineStart.X;
+            double lineY = (double)lineEnd.Y - lineStart.Y;
+            double lineLength = lineX * lineX + lineY * lineY;
 
             int index = 0;
             for (int y = 0; y < Height; y++)
@@ -136,62 +140,14 @@ namespace EmptyKeys.UserInterface.Media
                         (borderThickness.Left > point.X || borderThickness.Right >= Width - point.X)
                         || !isBorder)
                     {
-                        PointF projectPoint = ProjectToLine(lineStart, lineEnd, point, Width);
-                        float finalOffset = GetLength(projectPoint, lineStart) / length;
+                        // the color of a pixel is the one at its center
+                        double offset = lineLength > 0 ? ((x + 0.5 - lineStart.X) * lineX + (y + 0.5 - lineStart.Y) * lineY) / lineLength : 1;
+                        float finalOffset = (float)Spread(offset, spread);
 
-                        switch (spread)
-                        {
-                            case GradientSpreadMethod.Pad:
-                                if (projectPoint.X <= lineStart.X && projectPoint.Y <= lineStart.Y)
-                                {
-                                    finalOffset = 0;
-                                }
-
-                                if (projectPoint.X >= lineEnd.X && projectPoint.Y >= lineEnd.Y)
-                                {
-                                    finalOffset = 1;
-                                }
-
-                                break;
-                            case GradientSpreadMethod.Reflect:
-                                if (projectPoint.X <= lineStart.X && projectPoint.Y <= lineStart.Y ||
-                                    projectPoint.X >= lineEnd.X && projectPoint.Y >= lineEnd.Y)
-                                {
-                                    if (finalOffset > 1)
-                                    {
-                                        finalOffset = ((float)Math.Ceiling(finalOffset) - finalOffset);
-                                    }
-                                }                                
-
-                                break;
-                            case GradientSpreadMethod.Repeat:
-
-                                if (projectPoint.X <= lineStart.X && projectPoint.Y <= lineStart.Y)
-                                {
-                                    if (finalOffset > 0)
-                                    {
-                                        finalOffset = ((float)Math.Ceiling(finalOffset) - finalOffset);
-                                    }
-                                }
-
-                                if (projectPoint.X >= lineEnd.X && projectPoint.Y >= lineEnd.Y)
-                                {
-                                    if (finalOffset > 1)
-                                    {
-                                        finalOffset = (finalOffset - (float)Math.Floor(finalOffset));
-                                    }
-                                }
-
-                                break;
-                            default:
-                                Debug.Assert(false);
-                                break;
-                        }
-                        
                         GradientStop startStop = GetStartStop(finalOffset, sortedStops);
-                        startColor = startStop != null ? new Color(startStop.Color.PackedValue) : Color.Transparent;
+                        startColor = startStop != null ? ToColor(startStop.Color) : Color.Transparent;
                         GradientStop endStop = GetEndStop(finalOffset, sortedStops, spread);
-                        endColor = endStop != null ? new Color(endStop.Color.PackedValue) : Color.Transparent;
+                        endColor = endStop != null ? ToColor(endStop.Color) : Color.Transparent;
                         if (endStop != null && startStop != null)
                         {
                             finalOffset = (finalOffset - startStop.Offset) * (1f / (endStop.Offset - startStop.Offset));
@@ -207,9 +163,11 @@ namespace EmptyKeys.UserInterface.Media
                             finalOffset = 1;
                         }
 
-                        Color finalColor;                        
+                        // the stops are interpolated as they are, the texture holds premultiplied colors (how they
+                        // are blended)
+                        Color finalColor;
                         Color.Lerp(ref startColor, ref endColor, finalOffset, out finalColor);
-                        data[index] = finalColor;
+                        data[index] = Premultiply(finalColor.R, finalColor.G, finalColor.B, finalColor.A);
                     }
                     else
                     {
@@ -221,13 +179,177 @@ namespace EmptyKeys.UserInterface.Media
             }
 
             texture.SetData<Color>(StrideRenderer.GraphicsContext.CommandList, data);
-        }        
+        }
 
-        private static float GetLength(PointF start, PointF end)
+        /// <summary>
+        /// Generates the radial gradient texture content.
+        /// </summary>
+        /// <param name="center">The center of the ellipse.</param>
+        /// <param name="gradientOrigin">The point the gradient starts at.</param>
+        /// <param name="radiusX">The horizontal radius of the ellipse.</param>
+        /// <param name="radiusY">The vertical radius of the ellipse.</param>
+        /// <param name="textureToGradient">Maps a point of the texture to the units of the center, the origin and the
+        /// radii.</param>
+        /// <param name="sortedStops">The stops, sorted by offset.</param>
+        /// <param name="spread">The spread method.</param>
+        public override void GenerateRadialGradient(PointF center, PointF gradientOrigin, float radiusX, float radiusY, MatrixF textureToGradient,
+            List<GradientStop> sortedStops, GradientSpreadMethod spread)
         {
-            float x = end.X - start.X;
-            float y = end.Y - start.Y;
-            return (float)Math.Sqrt(x * x + y * y);
+            Color[] data = new Color[Width * Height];
+            if (sortedStops.Count == 0)
+            {
+                texture.SetData<Color>(StrideRenderer.GraphicsContext.CommandList, data);
+                return;
+            }
+
+            double cx = center.X;
+            double cy = center.Y;
+            double rx = radiusX;
+            double ry = radiusY;
+            double m11 = textureToGradient.M11;
+            double m12 = textureToGradient.M12;
+            double m21 = textureToGradient.M21;
+            double m22 = textureToGradient.M22;
+            double offsetX = textureToGradient.OffsetX;
+            double offsetY = textureToGradient.OffsetY;
+
+            // in the space where the ellipse is the unit circle
+            double focusX = rx != 0 ? (gradientOrigin.X - cx) / rx : 0;
+            double focusY = ry != 0 ? (gradientOrigin.Y - cy) / ry : 0;
+            double focusLength = focusX * focusX + focusY * focusY;
+            Func<double, double, double> offsetAt = (x, y) =>
+            {
+                if (rx == 0 || ry == 0)
+                {
+                    return 1;
+                }
+
+                double gx = x * m11 + y * m21 + offsetX;
+                double gy = x * m12 + y * m22 + offsetY;
+
+                // the point P = F + (Q - F) * offset with Q on the unit circle, on the ray from F through P
+                double dx = (gx - cx) / rx - focusX;
+                double dy = (gy - cy) / ry - focusY;
+                double dd = dx * dx + dy * dy;
+                if (dd == 0)
+                {
+                    return 0;
+                }
+
+                double fd = focusX * dx + focusY * dy;
+                double discriminant = fd * fd - dd * (focusLength - 1);
+                double s = discriminant < 0 ? 0 : (-fd + Math.Sqrt(discriminant)) / dd;
+                return s > 0 ? 1 / s : 1;
+            };
+
+            int index = 0;
+            for (int y = 0; y < Height; y++)
+            {
+                for (int x = 0; x < Width; x++)
+                {
+                    if (spread == GradientSpreadMethod.Repeat && WrapsInPixel(offsetAt, x, y))
+                    {
+                        // the color jumps from the last stop to the first inside the pixel: its share of each
+                        data[index++] = AverageColor(sortedStops, offsetAt, x, y);
+                        continue;
+                    }
+
+                    ColorW color = StopColor(sortedStops, Spread(offsetAt(x + 0.5, y + 0.5), spread));
+                    data[index++] = Premultiply(color.R, color.G, color.B, color.A);
+                }
+            }
+
+            texture.SetData<Color>(StrideRenderer.GraphicsContext.CommandList, data);
+        }
+
+        private static Color ToColor(ColorW color)
+        {
+            return new Color(color.R, color.G, color.B, color.A);
+        }
+
+        private static Color Premultiply(byte r, byte g, byte b, byte a)
+        {
+            if (a == byte.MaxValue)
+            {
+                return new Color(r, g, b, a);
+            }
+
+            return new Color((byte)((r * a + 127) / 255), (byte)((g * a + 127) / 255), (byte)((b * a + 127) / 255), a);
+        }
+
+        // the offset inside the stops: Pad keeps the ends, Repeat starts again, Reflect goes back and forth
+        private static double Spread(double offset, GradientSpreadMethod spread)
+        {
+            switch (spread)
+            {
+                case GradientSpreadMethod.Repeat:
+                    return offset - Math.Floor(offset);
+                case GradientSpreadMethod.Reflect:
+                    double cycle = offset - 2 * Math.Floor(offset / 2);
+                    return cycle > 1 ? 2 - cycle : cycle;
+                default:
+                    return Math.Max(0, Math.Min(1, offset));
+            }
+        }
+
+        private static bool WrapsInPixel(Func<double, double, double> offsetAt, int x, int y)
+        {
+            double cycle = Math.Floor(offsetAt(x, y));
+            return Math.Floor(offsetAt(x + 1, y)) != cycle || Math.Floor(offsetAt(x, y + 1)) != cycle || Math.Floor(offsetAt(x + 1, y + 1)) != cycle;
+        }
+
+        // the average of 4x4 points in the pixel (a Repeat gradient), premultiplied
+        private static Color AverageColor(List<GradientStop> stops, Func<double, double, double> offsetAt, int x, int y)
+        {
+            const int Samples = 4;
+            double r = 0;
+            double g = 0;
+            double b = 0;
+            double a = 0;
+            for (int sy = 0; sy < Samples; sy++)
+            {
+                for (int sx = 0; sx < Samples; sx++)
+                {
+                    double offset = offsetAt(x + (sx + 0.5) / Samples, y + (sy + 0.5) / Samples);
+                    ColorW color = StopColor(stops, Spread(offset, GradientSpreadMethod.Repeat));
+                    r += color.R * color.A / 255.0;
+                    g += color.G * color.A / 255.0;
+                    b += color.B * color.A / 255.0;
+                    a += color.A;
+                }
+            }
+
+            const double Count = Samples * Samples;
+            return new Color((byte)Math.Round(r / Count), (byte)Math.Round(g / Count), (byte)Math.Round(b / Count), (byte)Math.Round(a / Count));
+        }
+
+        // the color at the offset between the stops (sorted by offset)
+        private static ColorW StopColor(List<GradientStop> stops, double offset)
+        {
+            if (offset <= stops[0].Offset)
+            {
+                return stops[0].Color;
+            }
+
+            for (int i = 1; i < stops.Count; i++)
+            {
+                GradientStop stop = stops[i];
+                if (offset <= stop.Offset)
+                {
+                    GradientStop previous = stops[i - 1];
+                    double span = stop.Offset - previous.Offset;
+                    double t = span > 0 ? (offset - previous.Offset) / span : 1;
+                    ColorW a = previous.Color;
+                    ColorW b = stop.Color;
+                    return new ColorW(
+                        (int)Math.Round(a.R + (b.R - a.R) * t),
+                        (int)Math.Round(a.G + (b.G - a.G) * t),
+                        (int)Math.Round(a.B + (b.B - a.B) * t),
+                        (int)Math.Round(a.A + (b.A - a.A) * t));
+                }
+            }
+
+            return stops[stops.Count - 1].Color;
         }
 
         private static GradientStop GetStartStop(float offset, List<GradientStop> stops)
@@ -265,113 +387,6 @@ namespace EmptyKeys.UserInterface.Media
             }
 
             return null;
-        }
-
-        private static PointF ProjectToLine(PointF lineStart, PointF lineEnd, PointF toProject, int width)
-        {
-            float n1 = lineStart.X;
-            if (lineStart.X == lineEnd.X)
-            {
-                n1 -= 1f / width;
-            }
-
-            double m = (double)(lineEnd.Y - lineStart.Y) / (lineEnd.X - n1);
-            double b = (double)lineStart.Y - (m * lineStart.X);
-
-            double x = (m * (double)toProject.Y + (double)toProject.X - m * b) / (m * m + 1);
-            double y = (m * m * (double)toProject.Y + m * (double)toProject.X + b) / (m * m + 1);
-
-            return new PointF((float)x, (float)y);
-        }
-
-        /// <summary>
-        /// Generates the check box texture content
-        /// </summary>
-        public override void GenerateCheckbox()
-        {
-            Color[] data = new Color[Width * Height];
-            for (int i = 0; i < data.Length; i++)
-            {
-                float y = (i / Width);
-                float x = i - (y * Width);
-                float right = (Width - 2) - (float)Math.Round(y / 2f, MidpointRounding.AwayFromZero);
-                float left = y - (float)Math.Round(Width / 2f, MidpointRounding.AwayFromZero) - 1;
-                if (x == right || x - 1 == right)
-                {
-                    data[i] = Color.White;
-                }
-                else if (x == left || x - 1 == left)
-                {
-                    data[i] = Color.White;
-                }
-            }
-
-            texture.SetData<Color>(StrideRenderer.GraphicsContext.CommandList, data);
-        }
-
-        /// <summary>
-        /// Generates the arrow.
-        /// </summary>
-        /// <param name="direction">The direction.</param>
-        /// <param name="startX">The start x point</param>
-        /// <param name="lineSize">Size of the line.</param>
-        public override void GenerateArrow(ArrowDirection direction, int startX, int lineSize)
-        {
-            int prevY = 0;
-            Color[] data = new Color[Width * Height];
-            for (int i = 0; i < data.Length; i++)
-            {
-                int y = (i / Width);
-                int x = i - (y * Width);
-
-                if (x > startX && startX + lineSize > x)
-                {
-                    data[i] = Color.White;
-                }
-
-                if (prevY != y)
-                {
-                    switch (direction)
-                    {
-                        case ArrowDirection.Up:
-                            startX--;
-                            lineSize += 2;
-                            break;
-                        case ArrowDirection.Down:
-                            startX++;
-                            lineSize -= 2;
-                            break;
-                        case ArrowDirection.Left:
-                            if (Height / 2f >= y)
-                            {
-                                lineSize++;
-                                startX--;
-                            }
-                            else
-                            {
-                                lineSize--;
-                                startX++;
-                            }
-                            break;
-                        case ArrowDirection.Right:
-                            float half = Height / 2f;
-                            if (half >= y)
-                            {
-                                lineSize++;
-                            }
-                            else
-                            {
-                                lineSize--;
-                            }
-                            break;
-                        default:
-                            break;
-                    }
-                    prevY = y;
-                }
-            }
-
-            texture.SetData<Color>(StrideRenderer.GraphicsContext.CommandList, data);
         }
 
         /// <summary>

@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,10 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Stride.Audio" Version="4.2.0.2381" />
-    <PackageReference Include="Stride.Games" Version="4.2.0.2381" />
-    <PackageReference Include="Stride.Input" Version="4.2.0.2381" />
-    <PackageReference Include="Stride.Rendering" Version="4.2.0.2381" />
+    <PackageReference Include="Stride.Audio" Version="4.4.3" />
+    <PackageReference Include="Stride.Games" Version="4.4.3" />
+    <PackageReference Include="Stride.Input" Version="4.4.3" />
+    <PackageReference Include="Stride.Rendering" Version="4.4.3" />
   </ItemGroup>
 
   <ItemGroup>

@@ -37,6 +37,14 @@ namespace EmptyKeys.UserInterface.Input
         }
 
         /// <summary>
+        /// Gets a value indicating whether the game pad is connected (false while the game pad is not enabled).
+        /// </summary>
+        public override bool IsConnected
+        {
+            get { return state.IsConnected; }
+        }
+
+        /// <summary>
         /// Gets a value indicating whether this instance is a button pressed.
         /// </summary>
         /// <value>

@@ -38,13 +38,37 @@ namespace EmptyKeys.UserInterface.Input
         /// <value>
         /// The state of the touch.
         /// </value>
-        public abstract TouchStateBase TouchState { get; }        
+        public abstract TouchStateBase TouchState { get; }
+
+        /// <summary>
+        /// Gets the state of the input method (IME), null when the device has none: text boxes then take text
+        /// from the keys only.
+        /// </summary>
+        /// <value>
+        /// The state of the input method.
+        /// </value>
+        public virtual InputMethodStateBase InputMethodState
+        {
+            get { return null; }
+        }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="InputDeviceBase"/> class.
         /// </summary>
         public InputDeviceBase()
         {
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether <see cref="ShowVirtualKeyboard"/> shows a keyboard of the platform. When
+        /// false, the gamepad A button on a text box shows the on-screen keyboard of the user interface instead.
+        /// </summary>
+        /// <value>
+        /// <c>true</c> when the device shows its own keyboard; the default is <c>true</c>.
+        /// </value>
+        public virtual bool HasVirtualKeyboard
+        {
+            get { return true; }
         }
 
         /// <summary>

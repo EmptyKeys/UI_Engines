@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input.Touch;
 
 namespace EmptyKeys.UserInterface.Input
@@ -14,7 +15,7 @@ namespace EmptyKeys.UserInterface.Input
     {
         private MouseStateBase mouseState = new MonoGameMouseState();
         private GamePadStateBase gamePadState = new MonoGameGamePadState();
-        private KeyboardStateBase keyboardState = new MonoGameKeyboardState();
+        private MonoGameKeyboardState keyboardState = new MonoGameKeyboardState();
         private TouchStateBase touchState = new MonoGameTouchState();
 
         /// <summary>
@@ -61,6 +62,44 @@ namespace EmptyKeys.UserInterface.Input
             get { return touchState; }
         }
 
+        private InputMethodStateBase inputMethodState;
+
+        /// <summary>
+        /// Gets the state of the input method (IME), null when the game set none.
+        /// </summary>
+        /// <value>
+        /// The state of the input method.
+        /// </value>
+        public override InputMethodStateBase InputMethodState
+        {
+            get { return inputMethodState; }
+        }
+
+        /// <summary>
+        /// Sets the state of the input method (IME). MonoGame reports no compositions, so the game gives the
+        /// device an implementation for its platform; null turns input methods off.
+        /// </summary>
+        /// <param name="state">The state of the input method.</param>
+        public void SetInputMethodState(InputMethodStateBase state)
+        {
+            inputMethodState = state;
+        }
+
+        /// <summary>
+        /// Sets the window whose typed text the keyboard reports (usually <c>Game.Window</c>), null to stop. Text boxes
+        /// type with the keyboard layout of the system: national characters, dead keys, AltGr and Caps Lock work.
+        /// Without a window text boxes take no text from the keyboard, so a game with text input sets it.
+        /// The text is collected until the next input update of the UI. A game that stops updating the input of its
+        /// UI for a while (gameplay without UI) sets null when it stops and the window again when it goes on;
+        /// otherwise the keys typed in between go into the text box focused then. Setting the window discards the
+        /// text collected so far.
+        /// </summary>
+        /// <param name="window">The window.</param>
+        public void SetTextInputWindow(GameWindow window)
+        {
+            keyboardState.SetTextInputWindow(window);
+        }
+
         /// <summary>
         /// Initializes a new instance of the <see cref="MonoGameInputDevice"/> class.
         /// </summary>
@@ -69,6 +108,12 @@ namespace EmptyKeys.UserInterface.Input
         {
             TouchPanel.EnabledGestures = GestureType.Tap | GestureType.HorizontalDrag |
                 GestureType.VerticalDrag;
+        }
+
+        /// <inheritdoc/>
+        public override bool HasVirtualKeyboard
+        {
+            get { return false; }
         }
 
         /// <inheritdoc/>

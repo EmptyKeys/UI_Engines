@@ -13,6 +13,7 @@ namespace EmptyKeys.UserInterface.Input
     public class StrideKeyboardState : KeyboardStateBase
     {
         private readonly Dictionary<int, int> translationTable = [];
+        private string typedText;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="StrideKeyboardState"/> class.
@@ -96,10 +97,42 @@ namespace EmptyKeys.UserInterface.Input
         }
 
         /// <summary>
+        /// Gets the text typed in the last frame (the text input events of the input manager).
+        /// </summary>
+        /// <value>
+        /// The typed text.
+        /// </value>
+        public override string TypedText
+        {
+            get { return typedText; }
+        }
+
+        /// <summary>
         /// Updates this instance.
         /// </summary>
         public override void Update()
-        {            
+        {
+            // the events of the last frame only: nothing typed while the input was not updated comes later
+            typedText = null;
+            StringBuilder text = null;
+            foreach (InputEvent inputEvent in StrideInputDevice.NativeInputManager.Events)
+            {
+                TextInputEvent textEvent = inputEvent as TextInputEvent;
+                if (textEvent != null && textEvent.Type == TextInputEventType.Input && !string.IsNullOrEmpty(textEvent.Text))
+                {
+                    if (text == null)
+                    {
+                        text = new StringBuilder();
+                    }
+
+                    text.Append(textEvent.Text);
+                }
+            }
+
+            if (text != null)
+            {
+                typedText = text.ToString();
+            }
         }
     }
 }

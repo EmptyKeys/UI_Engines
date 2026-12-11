@@ -135,6 +135,17 @@ namespace EmptyKeys.UserInterface.Input
         public abstract bool IsStartButtonPressed { get; }
 
         /// <summary>
+        /// Gets a value indicating whether the game pad is connected. A game pad that is not connected gives no input.
+        /// </summary>
+        /// <value>
+        /// <c>true</c> if the game pad is connected; otherwise, <c>false</c>. True unless a backend reports it.
+        /// </value>
+        public virtual bool IsConnected
+        {
+            get { return true; }
+        }
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="GamePadStateBase"/> class.
         /// </summary>
         public GamePadStateBase()

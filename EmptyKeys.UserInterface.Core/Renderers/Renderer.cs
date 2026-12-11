@@ -1,4 +1,6 @@
 ﻿using EmptyKeys.UserInterface.Media;
+using System;
+using System.Collections.Generic;
 
 namespace EmptyKeys.UserInterface.Renderers
 {
@@ -7,6 +9,66 @@ namespace EmptyKeys.UserInterface.Renderers
     /// </summary>
     public abstract class Renderer
     {
+        private readonly Stack<MatrixF> transforms = new Stack<MatrixF>();
+        private MatrixF currentTransform = MatrixF.Identity;
+
+        /// <summary>
+        /// Gets the transform of everything drawn now (render transforms of the elements being drawn, combined), it maps
+        /// the positions the elements give to the screen.
+        /// </summary>
+        public MatrixF CurrentTransform
+        {
+            get { return currentTransform; }
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether a transform is pushed.
+        /// </summary>
+        public bool HasTransform
+        {
+            get { return transforms.Count > 0; }
+        }
+
+        /// <summary>
+        /// Pushes a transform, it applies to everything drawn until PopTransform, before the transforms pushed earlier.
+        /// </summary>
+        /// <param name="transform">The transform.</param>
+        public void PushTransform(MatrixF transform)
+        {
+            transforms.Push(currentTransform);
+            currentTransform = transform * currentTransform;
+            OnTransformChanged();
+        }
+
+        /// <summary>
+        /// Removes the transform pushed last.
+        /// </summary>
+        public void PopTransform()
+        {
+            currentTransform = transforms.Pop();
+            OnTransformChanged();
+        }
+
+        /// <summary>
+        /// Removes all pushed transforms (a draw that threw left them pushed).
+        /// </summary>
+        public void ResetTransform()
+        {
+            if (transforms.Count > 0)
+            {
+                transforms.Clear();
+                currentTransform = MatrixF.Identity;
+                OnTransformChanged();
+            }
+        }
+
+        /// <summary>
+        /// Called when CurrentTransform changed, a renderer that supports transforms applies it to what it draws next.
+        /// </summary>
+        protected virtual void OnTransformChanged()
+        {
+        }
+
         /// <summary>
         /// Gets or sets the width of the native screen.
         /// </summary>
@@ -43,14 +105,24 @@ namespace EmptyKeys.UserInterface.Renderers
         }
 
         /// <summary>
-        /// Begins the rendering
+        /// Starts render, this is the first call when UI starts rendering
         /// </summary>
+        public abstract void StartRender();
+
+        /// <summary>
+        /// Stops render, this is the last call when UI is done rendering
+        /// </summary>
+        public abstract void StopRender();
+
+        /// <summary>
+        /// Begins the rendering
+        /// </summary>        
         public abstract void Begin();
 
         /// <summary>
         /// Begins the rendering with custom effect
         /// </summary>
-        /// <param name="effect">The effect.</param>
+        /// <param name="effect">The effect.</param>        
         public abstract void Begin(EffectBase effect);
 
         /// <summary>
@@ -61,14 +133,14 @@ namespace EmptyKeys.UserInterface.Renderers
         /// <summary>
         /// Begins the clipped rendering
         /// </summary>
-        /// <param name="clipRect">The clip rect.</param>
+        /// <param name="clipRect">The clip rect.</param>        
         public abstract void BeginClipped(Rect clipRect);
 
         /// <summary>
         /// Begins the clipped rendering with custom effect
         /// </summary>
         /// <param name="clipRect">The clip rect.</param>
-        /// <param name="effect">The effect.</param>
+        /// <param name="effect">The effect.</param>        
         public abstract void BeginClipped(Rect clipRect, EffectBase effect);
 
         /// <summary>
@@ -91,7 +163,8 @@ namespace EmptyKeys.UserInterface.Renderers
         /// <param name="text">The text.</param>
         /// <param name="position">The position.</param>
         /// <param name="renderSize">Size of the render.</param>
-        /// <param name="color">The color.</param>
+        /// <param name="color">The color of the text, not premultiplied: its alpha includes the opacity it is drawn
+        /// with. A renderer that blends premultiplied colors converts it.</param>
         /// <param name="scale">The scale.</param>
         /// <param name="depth">The depth.</param>
         public abstract void DrawText(FontBase font, string text, PointF position, Size renderSize, ColorW color, PointF scale, float depth);
@@ -102,7 +175,8 @@ namespace EmptyKeys.UserInterface.Renderers
         /// <param name="texture">The texture.</param>
         /// <param name="position">The position.</param>
         /// <param name="renderSize">Size of the render.</param>
-        /// <param name="color">The color.</param>
+        /// <param name="color">The color the texture is multiplied by, channel by channel, not premultiplied: its
+        /// alpha includes the opacity it is drawn with. A renderer that blends premultiplied colors converts it.</param>
         /// <param name="centerOrigin">if set to <c>true</c> [center origin].</param>
         public abstract void Draw(TextureBase texture, PointF position, Size renderSize, ColorW color, bool centerOrigin);
 
@@ -112,7 +186,8 @@ namespace EmptyKeys.UserInterface.Renderers
         /// <param name="texture">The texture.</param>
         /// <param name="position">The position.</param>
         /// <param name="renderSize">Size of the render.</param>
-        /// <param name="color">The color.</param>
+        /// <param name="color">The color the texture is multiplied by, channel by channel, not premultiplied: its
+        /// alpha includes the opacity it is drawn with. A renderer that blends premultiplied colors converts it.</param>
         /// <param name="source">The source.</param>
         /// <param name="centerOrigin">if set to <c>true</c> [center origin].</param>
         public abstract void Draw(TextureBase texture, PointF position, Size renderSize, ColorW color, Rect source, bool centerOrigin);
@@ -164,7 +239,22 @@ namespace EmptyKeys.UserInterface.Renderers
         /// <param name="texture">The texture.</param>
         /// <param name="opacity">The opacity.</param>
         /// <param name="depth">The depth.</param>
-        public abstract void DrawGeometryTexture(GeometryBuffer buffer, PointF position, TextureBase texture, float opacity, float depth);
+        public virtual void DrawGeometryTexture(GeometryBuffer buffer, PointF position, TextureBase texture, float opacity, float depth)
+        {
+            DrawGeometryTexture(buffer, position, texture, ColorW.White, opacity, depth);
+        }
+
+        /// <summary>
+        /// Draws the geometry with a texture whose colors are multiplied by a color, channel by channel (white draws
+        /// the texture as it is).
+        /// </summary>
+        /// <param name="buffer">The buffer.</param>
+        /// <param name="position">The position.</param>
+        /// <param name="texture">The texture, with premultiplied alpha.</param>
+        /// <param name="color">The color the texture is multiplied by, not premultiplied.</param>
+        /// <param name="opacity">The opacity.</param>
+        /// <param name="depth">The depth.</param>
+        public abstract void DrawGeometryTexture(GeometryBuffer buffer, PointF position, TextureBase texture, ColorW color, float opacity, float depth);
 
         /// <summary>
         /// Creates the font.
@@ -190,5 +280,19 @@ namespace EmptyKeys.UserInterface.Renderers
         /// </summary>
         /// <returns></returns>
         public abstract EffectBase GetSDFFontEffect();
+
+        /// <summary>
+        /// Creates element for render purposes
+        /// </summary>
+        /// <param name="hash">hash of the element</param>
+        /// <param name="elementRect">position and size of the element</param>
+        /// <param name="layoutDirty">if layout is dirty</param>
+        /// <param name="renderDirty">fi render is dirty</param>
+        public abstract void CreateElement(long hash, Rect elementRect, bool layoutDirty, bool renderDirty);
+
+        /// <summary>
+        /// Closes element for render purposes
+        /// </summary>        
+        public abstract void CloseElement();
     }
 }
